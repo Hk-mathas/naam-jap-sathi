@@ -1,0 +1,77 @@
+name: Build Release APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:  # Manual trigger from Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      # 1. Checkout code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Setup Flutter
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.3'  # Stable version
+          channel: 'stable'
+          cache: true
+
+      # 3. Setup Java (required for Gradle)
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      # 4. Create google-services.json from secret
+      - name: Create google-services.json
+        run: |
+          echo "${{ secrets.GOOGLE_SERVICES_JSON }}" > android/app/google-services.json
+        shell: bash
+
+      # 5. Get Flutter dependencies
+      - name: Get dependencies
+        run: flutter pub get
+
+      # 6. Generate Hive adapters (CRITICAL!)
+      - name: Generate Hive adapters
+        run: flutter packages pub run build_runner build --delete-conflicting-outputs
+
+      # 7. Verify code
+      - name: Analyze code
+        run: flutter analyze
+
+      # 8. Build release APK
+      - name: Build release APK
+        run: flutter build apk --release --split-per-abi
+
+      # 9. Upload APKs as artifacts
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apks
+          path: |
+            build/app/outputs/flutter-apk/*.apk
+          retention-days: 30
+
+      # 10. Create release (optional - on tag push)
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: build/app/outputs/flutter-apk/*.apk
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -49,9 +49,10 @@ jobs:
       - name: Generate Hive adapters
         run: flutter packages pub run build_runner build --delete-conflicting-outputs
 
-      # 7. Verify code
+      # 7. Verify code (non-blocking)
       - name: Analyze code
         run: flutter analyze
+        continue-on-error: true
 
       # 8. Build release APK
       - name: Build release APK

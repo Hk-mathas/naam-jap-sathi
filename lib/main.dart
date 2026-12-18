@@ -13,13 +13,14 @@ import 'package:naam_jap_sathi/features/settings/presentation/settings_screen.da
 import 'package:naam_jap_sathi/features/admin/presentation/admin_screen.dart';
 import 'package:naam_jap_sathi/features/reminders/presentation/reminders_screen.dart';
 import 'package:naam_jap_sathi/shared/constants/app_constants.dart';
+import 'package:naam_jap_sathi/shared/constants/app_theme.dart';
 import 'package:naam_jap_sathi/shared/utils/app_localizations.dart';
 import 'package:naam_jap_sathi/shared/utils/hive_init.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
-  await HiveInit.init();
+  await initHive();
   runApp(const ProviderScope(child: NaamJapSathiApp()));
 }
 
@@ -38,7 +39,7 @@ class NaamJapSathiApp extends ConsumerWidget {
     }
 
     // Check auth state
-    final authState = ref.watch(authStateProvider);
+    final authState = ref.watch(authStateProvider).value;
     if (authState == null) {
       return const MaterialApp(
         home: SplashScreen(),
@@ -62,7 +63,7 @@ class NaamJapSathiApp extends ConsumerWidget {
         scaffoldBackgroundColor: AppTheme.deepMaroon,
         fontFamily: 'Poppins',
       ),
-      localizationsDelegates: const [AppLocalizationsDelegate()],
+      localizationsDelegates: const [AppLocalizations.delegate],
       supportedLocales: const [Locale('en'), Locale('hi')],
       locale: ref.watch(languageProvider).isEmpty
           ? const Locale('en')

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:naam_jap_sathi/shared/constants/app_constants.dart';
+import 'package:naam_jap_sathi/shared/constants/app_theme.dart';
 
 class SplashScreen extends ConsumerWidget {
   const SplashScreen({super.key});

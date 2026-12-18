@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:naam_jap_sathi/shared/constants/app_constants.dart';
-import 'package:naam_jap_sathi/shared/themes/app_theme.dart';
+import 'package:naam_jap_sathi/shared/constants/app_theme.dart';
 import 'package:naam_jap_sathi/shared/utils/app_localizations.dart';
 import 'package:naam_jap_sathi/shared/models/jap_entry_model.dart';
 import 'package:naam_jap_sathi/core/providers/app_providers.dart';

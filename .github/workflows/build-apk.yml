@@ -37,7 +37,13 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      # 4. Debug: Show Flutter and Java versions
+      # 4. Create local.properties for Flutter SDK path
+      - name: Create local.properties
+        run: |
+          echo "flutter.sdk = $FLUTTER_ROOT" > android/local.properties
+          cat android/local.properties
+
+      # 5. Debug: Show Flutter and Java versions
       - name: Debug environment
         run: |
           echo "=== Flutter Version ==="
@@ -48,31 +54,27 @@ jobs:
           java -version
           echo "=== Android SDK Location ==="
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          echo "=== Flutter SDK Path ==="
+          echo $FLUTTER_ROOT
           echo "=== Checking for gradle wrapper files ==="
           ls -la android/
           ls -la android/gradle/
           ls -la android/gradle/wrapper/
-          echo "=== Checking gradlew file type ==="
-          file android/gradlew
-          echo "=== Checking gradlew permissions ==="
-          chmod +x android/gradlew 2>/dev/null || true
-          ls -la android/gradlew
+          echo "=== local.properties ==="
+          cat android/local.properties
 
-      # 5. Run gradle wrapper to verify setup
+      # 6. Run gradle wrapper to verify setup
       - name: Verify Gradle wrapper
         run: |
           cd android
           echo "=== Running gradle wrapper version ==="
+          chmod +x gradlew
           ./gradlew --version || {
-            echo "Gradle wrapper failed, trying alternative..."
-            echo "=== JAVA_HOME ==="
-            echo $JAVA_HOME
-            echo "=== Checking java location ==="
-            which java || find /usr -name java 2>/dev/null | head -5
+            echo "Gradle wrapper failed"
             exit 1
           }
 
-      # 6. Create google-services.json from secret
+      # 7. Create google-services.json from secret
       - name: Create google-services.json
         run: |
           if [ -z "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
@@ -84,24 +86,24 @@ jobs:
             cat android/app/google-services.json | head -20
           fi
 
-      # 7. Get Flutter dependencies
+      # 8. Get Flutter dependencies
       - name: Get dependencies
         run: flutter pub get
 
-      # 8. Generate Hive adapters (CRITICAL!)
+      # 9. Generate Hive adapters (CRITICAL!)
       - name: Generate Hive adapters
         run: flutter packages pub run build_runner build --delete-conflicting-outputs
 
-      # 9. Verify code (non-blocking)
+      # 10. Verify code (non-blocking)
       - name: Analyze code
         run: flutter analyze
         continue-on-error: true
 
-      # 10. Build release APK with verbose output
+      # 11. Build release APK with verbose output
       - name: Build release APK
         run: flutter build apk --release --split-per-abi --verbose
 
-      # 11. Upload APKs as artifacts
+      # 12. Upload APKs as artifacts
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:

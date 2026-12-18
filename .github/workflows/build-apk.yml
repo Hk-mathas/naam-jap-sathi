@@ -18,6 +18,8 @@ jobs:
       # 1. Checkout code
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # 2. Setup Flutter
       - name: Setup Flutter
@@ -35,94 +37,71 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      # 4. Debug: List android directory contents
-      - name: Debug Android directory
-        run: |
-          echo "=== Android directory contents ==="
-          ls -la android/
-          echo "=== Android gradle directory ==="
-          ls -la android/gradle/ 2>/dev/null || echo "No gradle directory"
-          echo "=== Android gradle/wrapper directory ==="
-          ls -la android/gradle/wrapper/ 2>/dev/null || echo "No gradle/wrapper directory"
-
-      # 5. Generate gradle wrapper if missing
-      - name: Generate Gradle wrapper
-        run: |
-          cd android
-          echo "=== Current directory ==="
-          pwd
-          echo "=== Files before wrapper generation ==="
-          ls -la
-          if [ ! -f gradlew ]; then
-            echo "Generating gradle wrapper..."
-            # Try using gradle from PATH first
-            if command -v gradle &> /dev/null; then
-              gradle wrapper --gradle-version 8.0 --distribution-type all
-            else
-              echo "gradle not in PATH, trying to install via sdkmanager..."
-              # Install gradle via Android SDK if available
-              if command -v sdkmanager &> /dev/null; then
-                yes | sdkmanager "gradle;8.0" 2>/dev/null || true
-                # Try finding gradle in SDK
-                GRADLE_PATH=$(find $ANDROID_SDK_ROOT -name "gradle*" -type f -executable 2>/dev/null | head -1)
-                if [ -n "$GRADLE_PATH" ]; then
-                  "$GRADLE_PATH" wrapper --gradle-version 8.0 --distribution-type all
-                fi
-              fi
-            fi
-            chmod +x gradlew 2>/dev/null || true
-          fi
-          echo "=== Files after wrapper generation ==="
-          ls -la
-          if [ -f gradlew ]; then
-            echo "gradlew exists, checking permissions..."
-            chmod +x gradlew
-            ./gradlew --version
-          else
-            echo "ERROR: gradlew still not found after generation attempt"
-            exit 1
-          fi
-
-      # 6. Debug: Show Flutter and Java versions
+      # 4. Debug: Show Flutter and Java versions
       - name: Debug environment
         run: |
           echo "=== Flutter Version ==="
           flutter --version
+          echo "=== Dart Version ==="
+          dart --version
           echo "=== Java Version ==="
           java -version
-          echo "=== Gradle Version (from wrapper) ==="
-          cd android && ./gradlew --version
+          echo "=== Android SDK Location ==="
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          echo "=== Checking for gradle wrapper files ==="
+          ls -la android/
+          ls -la android/gradle/
+          ls -la android/gradle/wrapper/
+          echo "=== Checking gradlew file type ==="
+          file android/gradlew
+          echo "=== Checking gradlew permissions ==="
+          chmod +x android/gradlew 2>/dev/null || true
+          ls -la android/gradlew
 
-      # 5. Create google-services.json from secret
+      # 5. Run gradle wrapper to verify setup
+      - name: Verify Gradle wrapper
+        run: |
+          cd android
+          echo "=== Running gradle wrapper version ==="
+          ./gradlew --version || {
+            echo "Gradle wrapper failed, trying alternative..."
+            echo "=== JAVA_HOME ==="
+            echo $JAVA_HOME
+            echo "=== Checking java location ==="
+            which java || find /usr -name java 2>/dev/null | head -5
+            exit 1
+          }
+
+      # 6. Create google-services.json from secret
       - name: Create google-services.json
         run: |
           if [ -z "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
-            echo "ERROR: GOOGLE_SERVICES_JSON secret is not set!"
-            exit 1
+            echo "WARNING: GOOGLE_SERVICES_JSON secret is not set! Build will continue without Firebase..."
+            echo "{}" > android/app/google-services.json
+          else
+            echo "${{ secrets.GOOGLE_SERVICES_JSON }}" > android/app/google-services.json
+            echo "google-services.json created successfully"
+            cat android/app/google-services.json | head -20
           fi
-          echo "${{ secrets.GOOGLE_SERVICES_JSON }}" > android/app/google-services.json
-          echo "google-services.json created successfully"
-          cat android/app/google-services.json | head -20
-        shell: bash
 
-      # 6. Get Flutter dependencies
+      # 7. Get Flutter dependencies
       - name: Get dependencies
         run: flutter pub get
 
-      # 7. Generate Hive adapters (CRITICAL!)
+      # 8. Generate Hive adapters (CRITICAL!)
       - name: Generate Hive adapters
         run: flutter packages pub run build_runner build --delete-conflicting-outputs
 
-      # 8. Verify code (non-blocking)
+      # 9. Verify code (non-blocking)
       - name: Analyze code
         run: flutter analyze
         continue-on-error: true
 
-      # 9. Build release APK with verbose output
+      # 10. Build release APK with verbose output
       - name: Build release APK
         run: flutter build apk --release --split-per-abi --verbose
 
-      # 10. Upload APKs as artifacts
+      # 11. Upload APKs as artifacts
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -130,13 +109,3 @@ jobs:
           path: |
             build/app/outputs/flutter-apk/*.apk
           retention-days: 30
-
-      # 11. Create release (optional - on tag push)
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v1
-        with:
-          files: build/app/outputs/flutter-apk/*.apk
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

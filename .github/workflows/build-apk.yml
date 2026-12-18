@@ -35,7 +35,18 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      # 4. Debug: Show Flutter and Java versions
+      # 4. Generate gradle wrapper if missing
+      - name: Generate Gradle wrapper
+        run: |
+          cd android
+          if [ ! -f gradlew ]; then
+            echo "Generating gradle wrapper..."
+            gradle wrapper --gradle-version 8.0 --distribution-type all
+            chmod +x gradlew
+          fi
+          ls -la gradlew
+
+      # 5. Debug: Show Flutter and Java versions
       - name: Debug environment
         run: |
           echo "=== Flutter Version ==="

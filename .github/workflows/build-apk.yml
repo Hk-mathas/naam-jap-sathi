@@ -35,25 +35,62 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      # 4. Generate gradle wrapper if missing
+      # 4. Debug: List android directory contents
+      - name: Debug Android directory
+        run: |
+          echo "=== Android directory contents ==="
+          ls -la android/
+          echo "=== Android gradle directory ==="
+          ls -la android/gradle/ 2>/dev/null || echo "No gradle directory"
+          echo "=== Android gradle/wrapper directory ==="
+          ls -la android/gradle/wrapper/ 2>/dev/null || echo "No gradle/wrapper directory"
+
+      # 5. Generate gradle wrapper if missing
       - name: Generate Gradle wrapper
         run: |
           cd android
+          echo "=== Current directory ==="
+          pwd
+          echo "=== Files before wrapper generation ==="
+          ls -la
           if [ ! -f gradlew ]; then
             echo "Generating gradle wrapper..."
-            gradle wrapper --gradle-version 8.0 --distribution-type all
-            chmod +x gradlew
+            # Try using gradle from PATH first
+            if command -v gradle &> /dev/null; then
+              gradle wrapper --gradle-version 8.0 --distribution-type all
+            else
+              echo "gradle not in PATH, trying to install via sdkmanager..."
+              # Install gradle via Android SDK if available
+              if command -v sdkmanager &> /dev/null; then
+                yes | sdkmanager "gradle;8.0" 2>/dev/null || true
+                # Try finding gradle in SDK
+                GRADLE_PATH=$(find $ANDROID_SDK_ROOT -name "gradle*" -type f -executable 2>/dev/null | head -1)
+                if [ -n "$GRADLE_PATH" ]; then
+                  "$GRADLE_PATH" wrapper --gradle-version 8.0 --distribution-type all
+                fi
+              fi
+            fi
+            chmod +x gradlew 2>/dev/null || true
           fi
-          ls -la gradlew
+          echo "=== Files after wrapper generation ==="
+          ls -la
+          if [ -f gradlew ]; then
+            echo "gradlew exists, checking permissions..."
+            chmod +x gradlew
+            ./gradlew --version
+          else
+            echo "ERROR: gradlew still not found after generation attempt"
+            exit 1
+          fi
 
-      # 5. Debug: Show Flutter and Java versions
+      # 6. Debug: Show Flutter and Java versions
       - name: Debug environment
         run: |
           echo "=== Flutter Version ==="
           flutter --version
           echo "=== Java Version ==="
           java -version
-          echo "=== Gradle Version ==="
+          echo "=== Gradle Version (from wrapper) ==="
           cd android && ./gradlew --version
 
       # 5. Create google-services.json from secret
